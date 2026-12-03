@@ -459,3 +459,6 @@ body.modo-imprimir main { max-width: none; padding: 0 0 40px; }
 .caja-chk { width: 4.5mm; height: 4.5mm; border: 1.5px solid var(--tinta); border-radius: 1mm; flex: none; margin-top: .6mm; }
 body.modo-imprimir .barra-prueba { display: none; }
 @media print { .barra-prueba { display: none !important; } }
+.btn.sos { background: transparent !important; border-style: dashed !important; color: var(--tinta2) !important; font-size: 13px; }
+.congelado .btn.sos { color: #0b2a4a !important; border-color: #0b2a4a !important; margin-top: 6px; }
+.modal-sos .modal-botones { flex-direction: column; }

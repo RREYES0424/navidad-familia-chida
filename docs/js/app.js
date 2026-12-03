@@ -433,10 +433,18 @@
   }
   function respuestaOk(r, v) {
     const n = norm(v); if (!n) return false;
-    if (r.respuestas.some(x => norm(x) === n)) return true;
+    const lista = r.respuestas.map(norm), juntas = lista.map(x => x.replace(/\s/g, ''));
+    const variantes = [n, n.replace(/^(el|la|los|las|lo|un|una|unos|unas)\s+/, ''), n.replace(/\s/g, '')];
+    if (variantes.some(x => lista.includes(x) || juntas.includes(x.replace(/\s/g, '')))) return true;
     if (r.contiene && r.contiene.some(x => n.includes(norm(x)))) return true;
-    const sinEsp = n.replace(/\s/g, '');
-    return r.respuestas.some(x => norm(x).replace(/\s/g, '') === sinEsp);
+    // respuestas numéricas: acepta "12 años", "son 7", "siete picos"… pero no "3 o 300"
+    const numeros = lista.filter(x => /^\d+$/.test(x));
+    if (numeros.length) {
+      const nums = n.match(/\d+/g) || [];
+      if (nums.length === 1) return numeros.includes(String(+nums[0]));
+      if (nums.length === 0) return lista.filter(x => !/\d/.test(x)).some(w => new RegExp('(^| )' + w + '( |$)').test(n));
+    }
+    return false;
   }
   async function resolverReto(valor) {
     const r = retoDelPaso(E.paso);
@@ -477,6 +485,27 @@
   }
   function tilinMini(boca = 'sonrisa', cejas) { return `<div class="tilin-mini">${A.svg(A.tilin({ boca, cejas: cejas || (boca === 'enojo' ? 'enojo' : boca === 'triste' ? 'triste' : 'picaro') }), '0 0 200 320')}</div>`; }
   function iconoFam(f, tam = 34) { return A.svg(A.icono(f.icono, '#fff', 'rgba(0,0,0,.35)'), '0 0 100 100', `width="${tam}" height="${tam}"`); }
+
+  /* ---------------- ayuda del organizador (PIN cada vez) ----------------
+     Para que ninguna familia se quede atorada: tarjeta perdida, reto imposible, etc. */
+  async function ayudaOrganizador() {
+    const v = await pideTexto('🆘 Ayuda del organizador', 'PIN del organizador', '');
+    if (v == null) return;
+    if (v !== J.pinOrganizador) { sfx.error(); return aviso('PIN incorrecto', 'mal'); }
+    const ops = [];
+    if (congelados()) ops.push({ txt: '⏩ Quitar el congelamiento', valor: 'descongelar' });
+    else if (E.fase === 'buscando') ops.push({ txt: `✅ Dar por encontrada la pista ${E.paso + 1} (${J.lugares[E.fam.r[E.paso]].nombre})`, valor: 'encontrada' });
+    else if (E.fase === 'reto') { ops.push({ txt: '👀 Mostrar la respuesta del reto', valor: 'mostrar' }); ops.push({ txt: '✅ Dar el reto por resuelto', valor: 'resolver' }); }
+    if (E.verExperto && !E.experto) ops.push({ txt: '🔐 Mostrar la respuesta del Reto Experto', valor: 'experto' });
+    if (!ops.length) return aviso('Esta familia no está atorada 👍');
+    ops.push({ txt: 'Cancelar', valor: null });
+    const op = await modal(`<h2>🆘 Ayuda del organizador</h2><p>Familia <b>${esc(E.fam.n)}</b> · pista ${Math.min(E.paso + (E.fase === 'buscando' ? 1 : 0), J.pasosPorFamilia)} de ${J.pasosPorFamilia}. No gasta comodines.</p>`, { clase: 'modal-sos', botones: ops });
+    if (op === 'descongelar') { E.congelado = 0; guarda(); render(); }
+    else if (op === 'encontrada') encontrarLugar();
+    else if (op === 'mostrar') { E.ayudas['R' + E.paso] = 2; guarda(); render(); }
+    else if (op === 'resolver') resolverReto(retoDelPaso(E.paso).respuestas[0]);
+    else if (op === 'experto') { E.ayudas.X = 2; guarda(); render(); }
+  }
 
   function expertoHTML() {
     if (!E || congelados() || !tieneExperto()) return '';
@@ -562,7 +591,7 @@
     let principal = '';
     if (congelados()) {
       principal = `<section class="congelado"><div class="hielo">🥶</div><h2>¡CAYERON EN UNA TRAMPA!</h2>
-        <p class="castigo">${esc(E.castigo)}</p><p class="cuenta" id="cuenta">--</p><p>Tilín los dejó congelados. Cuando acabe el tiempo podrán seguir.</p>${tilinMini('risa', 'feliz')}</section>`;
+        <p class="castigo">${esc(E.castigo)}</p><p class="cuenta" id="cuenta">--</p><p>Tilín los dejó congelados. Cuando acabe el tiempo podrán seguir.</p>${tilinMini('risa', 'feliz')}<button class="btn chico sos" data-sos="1">🆘 Ayuda del organizador</button></section>`;
     } else if (E.fase === 'buscando') {
       const a = acertijoHTML(E.paso), clave = 'L' + E.paso, nivel = E.ayudas[clave] || 0, L = J.lugares[E.fam.r[E.paso]];
       principal = `<section class="pergamino">
@@ -571,7 +600,7 @@
         ${nivel >= 1 ? `<p class="ayuda">🔔 Pista: ${esc(L.pista1)}</p>` : ''}
         ${nivel >= 2 ? `<p class="ayuda">🔔🔔 Es: <b>${esc(L.nombre)}</b>. La tarjeta está ${esc(L.detalle)}.</p>` : ''}
         <p class="instruccion">Vayan a ese lugar, busquen la tarjeta de color <b style="color:${E.fam.color}">${esc((f.colorNombre || '').toLowerCase())}</b> y escanéenla.</p>
-        ${nivel < 2 ? `<button class="btn chico" id="btn-ayuda">🔔 Usar comodín (${nivel === 0 ? 'pista' : 'respuesta'})</button>` : ''}
+        <div class="fila-botones">${nivel < 2 ? `<button class="btn chico" id="btn-ayuda">🔔 Usar comodín (${nivel === 0 ? 'pista' : 'respuesta'})</button>` : ''}<button class="btn chico sos" data-sos="1">🆘 Ayuda del organizador</button></div>
       </section>`;
     } else if (E.fase === 'reto') {
       const r = retoDelPaso(E.paso), clave = 'R' + E.paso, nivel = E.ayudas[clave] || 0;
@@ -582,7 +611,7 @@
         ${nivel >= 2 ? `<p class="ayuda">🔔🔔 Respuesta: <b>${esc(r.respuestas[0])}</b></p>` : ''}
         <form id="form-reto" class="form-reto"><input id="respuesta" class="campo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Escriban su respuesta"><button class="btn primario">Responder</button></form>
         ${J.pasosConDigito.includes(E.paso) ? '<p class="nota">🔐 ¡Este reto da un número del candado!</p>' : ''}
-        ${nivel < 2 ? `<button class="btn chico" id="btn-ayuda">🔔 Usar comodín (${nivel === 0 ? 'pista' : 'respuesta'})</button>` : ''}
+        <div class="fila-botones">${nivel < 2 ? `<button class="btn chico" id="btn-ayuda">🔔 Usar comodín (${nivel === 0 ? 'pista' : 'respuesta'})</button>` : ''}<button class="btn chico sos" data-sos="1">🆘 Ayuda del organizador</button></div>
       </section>`;
     } else {
       principal = `<section class="pergamino final-ruta">
@@ -613,6 +642,7 @@
     }, 500);
     const be = $('#btn-escanear'); if (be) be.addEventListener('click', botonEscanear);
     const fr = $('#form-reto'); if (fr) fr.addEventListener('submit', e => { e.preventDefault(); resolverReto($('#respuesta').value); });
+    $$('[data-sos]').forEach(x => x.addEventListener('click', ayudaOrganizador));
     const ba = $('#btn-ayuda');
     if (ba) ba.addEventListener('click', () => {
       const clave = (E.fase === 'reto' ? 'R' : 'L') + E.paso, nivel = (E.ayudas[clave] || 0) + 1;
@@ -860,7 +890,7 @@
   addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
   /* API para imprimibles */
-  window.APP = { cfg, baseUrl, urlSobre, urlCodigo, cod, rutaDeFamilia, presentacion: (fam, paso) => J.ciclosPresentacion[(paso + fam.idx * 3) % J.ciclosPresentacion.length], cesar, anagrama, mayus, glifosHTML, morseHTML, esc, MORSE, ABC, CODIGOS };
+  window.APP = { respuestaOk, cfg, baseUrl, urlSobre, urlCodigo, cod, rutaDeFamilia, presentacion: (fam, paso) => J.ciclosPresentacion[(paso + fam.idx * 3) % J.ciclosPresentacion.length], cesar, anagrama, mayus, glifosHTML, morseHTML, esc, MORSE, ABC, CODIGOS };
 
   document.addEventListener('DOMContentLoaded', render);
   if (document.readyState !== 'loading') setTimeout(render, 0);
