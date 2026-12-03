@@ -249,16 +249,17 @@
 
   /* ---------------- unirse a la partida ---------------- */
   async function confirmaCambio(nombre) {
-    if (!E || E.fin || (E.paso === 0 && E.fase === 'buscando')) return true;
-    if (E.fam.id === nombre) return true;
-    return modal(`<h2>¿Cambiar de familia?</h2><p>Este teléfono ya va jugando con la familia <b>${esc(E.fam.n)}</b> (pista ${E.paso} de ${J.pasosPorFamilia}). Si cambian, se pierde ese avance.</p>`,
+    if (!E || E.fam.id === nombre) return true;
+    const otra = famPorId(nombre);
+    const avance = E.paso > 0 || E.fase !== 'buscando' ? ` (van en la pista ${E.paso} de ${J.pasosPorFamilia}; si cambian, se pierde ese avance)` : '';
+    return modal(`<h2>¿Cambiar de familia?</h2><p>Este teléfono ya está jugando con la familia <b>${esc(E.fam.n)}</b>${avance}.</p><p>¿Seguro que quieren cambiarlo a la familia <b>${esc(otra ? otra.nombre : nombre)}</b>?</p>`,
       { botones: [{ txt: 'No, seguir', valor: false }, { txt: 'Sí, cambiar', valor: true, clase: 'peligro' }] });
   }
   async function unirseConSobre(payload) {
     let d;
     try { d = b64dec(payload); } catch (e) { sfx.error(); aviso('No pude leer ese sobre 😕', 'mal'); return ir('#/'); }
     if (!d || !d.f || !Array.isArray(d.r) || !d.r.every(l => J.lugares[l])) { aviso('Sobre inválido', 'mal'); return ir('#/'); }
-    if (E && E.fam.id === d.f && !E.fin && (E.paso > 0 || E.fase !== 'buscando')) { aviso('¡Ya están jugando con este sobre!'); return ir('#/juego'); }
+    if (E && E.fam.id === d.f) { aviso('¡Ya están jugando con este sobre!'); return ir('#/juego'); }
     if (!(await confirmaCambio(d.f))) return ir('#/juego');
     let nombre = d.n;
     if (d.f === 'fx' && /invitada/i.test(nombre || '')) {
@@ -270,6 +271,7 @@
   }
   async function unirseManual(id) {
     const f = famPorId(id);
+    if (E && E.fam.id === id) { aviso(`¡Ya están jugando como familia ${E.fam.n}!`); return ir('#/juego'); }
     if (!(await confirmaCambio(id))) return;
     nuevaPartida(datosSobre(f));
     bienvenida();

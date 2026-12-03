@@ -43,13 +43,15 @@ const elige = a => a[Math.floor(azar() * a.length)];
     const nombre = datos.sobre && (await p.evaluate(() => 1));
     await atiendeModales();
     const E0 = await estado();
-    const ruta = E0.fam.r, cod = E0.fam.c;
+    const ruta = E0.fam.r, cod = E0.fam.c, inicio0 = E0.inicio;
     const codLugar = await p.evaluate(([f, r]) => r.map(l => window.APP.cod.lugar(f, l)), [fam, ruta]);
     let acciones = 0, recargas = 0, trampas = 0, malas = 0;
 
     const revisa = async (despuesDe) => {
       const E = await estado();
       if (!E) { errores.push(`sin estado después de ${despuesDe}`); return; }
+      if (E.fam.id !== fam) errores.push(`¡cambió de familia sin querer! después de ${despuesDe}`);
+      if (E.inicio !== inicio0) errores.push(`se reinició la partida después de ${despuesDe}`);
       if (!(E.paso >= 0 && E.paso <= 7) || !['buscando', 'reto', 'terminado'].includes(E.fase)) errores.push(`estado raro (${E.paso}, ${E.fase}) después de ${despuesDe}`);
       datos.J.digitos.forEach((k, i) => {
         const resuelto = E.paso > k || (E.paso === k && E.fase !== 'reto');
@@ -70,7 +72,7 @@ const elige = a => a[Math.floor(azar() * a.length)];
       if (E.congelado && Date.now() < E.congelado) opciones.push('descongela', 'descongela', 'sos');
       if (E.fase === 'buscando') opciones.push('correcta', 'correcta', 'correcta');
       if (E.fase === 'reto') opciones.push('responde', 'responde', 'equivoca', 'comodin');
-      opciones.push('codigo-azar', 'codigo-azar', 'inventado', 'recarga', 'vista', 'atras', 'sobre-otra', 'sobre-propio', 'experto', 'sos');
+      opciones.push('codigo-azar', 'codigo-azar', 'inventado', 'recarga', 'vista', 'atras', 'sobre-otra', 'sobre-otra', 'sobre-propio', 'familia-propia', 'familia-otra', 'experto', 'sos');
       const acc = elige(opciones);
       try {
         switch (acc) {
@@ -87,6 +89,8 @@ const elige = a => a[Math.floor(azar() * a.length)];
           case 'vista': await p.goto(BASE + elige(['#/', '#/kit/rueda', '#/kit/alfabeto', '#/historia', '#/juego', '#/final'])); break;
           case 'atras': await p.goBack().catch(() => { }); break;
           case 'sobre-otra': { const otra = await p.evaluate(f => window.APP.urlSobre(window.APP.cfg().familias.find(x => x.id !== f)), fam); await p.goto(BASE + otra.slice(otra.indexOf('#'))); break; }
+          case 'familia-propia': await p.goto(BASE + '#/unirse'); await espera(300); if (await p.locator(`.familia-btn[data-id="${fam}"]`).count()) await p.click(`.familia-btn[data-id="${fam}"]`); break;
+          case 'familia-otra': await p.goto(BASE + '#/unirse'); await espera(300); { const o = await p.locator('.familia-btn').first().getAttribute('data-id'); await p.click(`.familia-btn[data-id="${o === fam ? 'rf' : o}"]`); } break;
           case 'sobre-propio': await p.goto(BASE + datos.sobre.slice(datos.sobre.indexOf('#'))); break;
         }
         await espera(380);
