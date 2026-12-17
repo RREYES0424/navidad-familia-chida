@@ -267,7 +267,7 @@ body.modo-imprimir main { max-width: none; padding: 0 0 40px; }
 .hoja h1, .hoja h2, .hoja h3 { color: var(--rojo); }
 .hoja h2 { font: 700 19pt/1.1 Mountains, serif; margin: 10px 0 4px; }
 .peque { font-size: 9pt; color: var(--tinta2); }
-.chip { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: middle; margin-right: 3px; border: 1px solid rgba(0, 0, 0, .3); }
+.chip { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: middle; margin-right: 3px; border: 1px solid rgba(0, 0, 0, .3); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .qr svg { width: 100%; height: auto; display: block; }
 
 /* tarjetas */
