@@ -16,7 +16,7 @@ const path = require('path');
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('ERROR en página:', e.message));
-  await page.goto('file://' + path.join(__dirname, 'escenas.html'));
+  await page.goto('file://' + path.join(__dirname, process.env.HTML || 'escenas.html'));
   await page.evaluate(() => window.listo());
   await page.evaluate(tl => window.preparar(tl), tl);
   if (process.env.SIN_SUBS) await page.evaluate(() => { window.SIN_SUBS = true; });
